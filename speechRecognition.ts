@@ -54,8 +54,11 @@ export function createRecognizer(opts: RecognizerOptions): RecognizerHandle | nu
     let final = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i];
-      if (r.isFinal) final += r[0].transcript;
-      else interim += r[0].transcript;
+      if (!r) continue;
+      const alt = r[0];
+      if (!alt) continue;
+      if (r.isFinal) final += alt.transcript;
+      else interim += alt.transcript;
     }
     if (interim) handlers.interim(interim);
     if (final) handlers.final(final);

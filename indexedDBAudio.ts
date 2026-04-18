@@ -33,7 +33,8 @@ export async function cleanupOldAudios(maxAgeDays = 90): Promise<number> {
   let removed = 0;
   for (const id of all) {
     const blob = await get(id, store);
-    if (blob && (blob as Blob).lastModified && (blob as Blob).lastModified < cutoff) {
+    const lm = blob && (blob as unknown as { lastModified?: number }).lastModified;
+    if (lm && lm < cutoff) {
       await del(id, store);
       removed++;
     }
