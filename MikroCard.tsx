@@ -97,14 +97,15 @@ export function MikroCard(props: MikroCardProps) {
         {mode === 'idle' && (
           <>
             <button
-              aria-label="Halten zum Sprechen"
+              aria-label="Klicken zum Aufnehmen"
               style={styles.micButton}
               onClick={startVoice}
+              onMouseDown={(e) => e.preventDefault()}
               disabled={!isSpeechRecognitionSupported()}
             >
               🎙️
             </button>
-            <div style={styles.hint}>Halten zum Sprechen</div>
+            <div style={styles.hint}>Klick zum Aufnehmen</div>
             <div style={styles.secondaryRow}>
               <button style={styles.linkish} onClick={() => setMode('typing')}>lieber tippen</button>
               <span style={styles.dot}>·</span>
@@ -115,7 +116,7 @@ export function MikroCard(props: MikroCardProps) {
 
         {mode === 'recording' && (
           <>
-            <div style={styles.liveText}>{text || '...'}</div>
+            <div style={styles.liveText}>{text || 'Sprich los — wenn du fertig bist, klick unten.'}</div>
             <button style={styles.stopButton} onClick={stopVoice}>fertig</button>
           </>
         )}
@@ -146,7 +147,7 @@ const styles: Record<string, CSSProperties> = {
   card: { background: 'linear-gradient(135deg,#1a1a2e,#16213e)', color: '#e8e8e8', padding: 32, borderRadius: 16, maxWidth: 420, width: '90%', textAlign: 'center' },
   eyebrow: { fontSize: 12, opacity: 0.6, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 16 },
   prompt: { fontSize: 18, lineHeight: 1.4, marginBottom: 28 },
-  micButton: { width: 88, height: 88, borderRadius: '50%', background: 'radial-gradient(circle,#d4af37,#8b7217)', border: 'none', fontSize: 36, cursor: 'pointer', boxShadow: '0 0 40px rgba(212,175,55,0.4)' },
+  micButton: { width: 88, height: 88, borderRadius: '50%', background: 'radial-gradient(circle,#d4af37,#8b7217)', border: 'none', fontSize: 36, cursor: 'pointer', boxShadow: '0 0 40px rgba(212,175,55,0.4)', userSelect: 'none', WebkitUserSelect: 'none' },
   stopButton: { marginTop: 20, padding: '10px 24px', borderRadius: 8, background: '#d4af37', color: '#1a1a2e', border: 'none', fontSize: 14, cursor: 'pointer' },
   hint: { fontSize: 11, opacity: 0.7, marginTop: 10 },
   secondaryRow: { marginTop: 20, display: 'flex', gap: 8, justifyContent: 'center', fontSize: 13 },
