@@ -20,6 +20,8 @@ export function MikroCard(props: MikroCardProps) {
   const startTimeRef = useRef(0);
   const userStoppedRef = useRef(false);
   const restartCountRef = useRef(0);
+  const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const gotAnyTextRef = useRef(false);
 
   const makeEntry = (
     modality: 'voice' | 'text',
@@ -44,12 +46,28 @@ export function MikroCard(props: MikroCardProps) {
     recRef.current = rec;
     userStoppedRef.current = false;
     restartCountRef.current = 0;
+    gotAnyTextRef.current = false;
     let accumulated = '';
 
-    rec.onFinal((t) => { accumulated += t; setText(accumulated); });
-    rec.onInterim((t) => setText(accumulated + t));
-    rec.onError(() => setMode('typing'));
+    // Watchdog: if no speech-text arrives within 4 s, the recognition
+    // API is likely blocked (Brave's shields, corporate firewall,
+    // offline mode). Bail out to text input so the user isn't stuck.
+    if (watchdogRef.current) clearTimeout(watchdogRef.current);
+    watchdogRef.current = setTimeout(() => {
+      if (!gotAnyTextRef.current && !userStoppedRef.current) {
+        try { rec.stop(); } catch { /* noop */ }
+        setMode('typing');
+      }
+    }, 4000);
+
+    rec.onFinal((t) => { gotAnyTextRef.current = true; accumulated += t; setText(accumulated); });
+    rec.onInterim((t) => { gotAnyTextRef.current = true; setText(accumulated + t); });
+    rec.onError(() => {
+      if (watchdogRef.current) clearTimeout(watchdogRef.current);
+      setMode('typing');
+    });
     rec.onEnd(() => {
+      if (watchdogRef.current) clearTimeout(watchdogRef.current);
       // Three cases:
       // 1. User explicitly clicked "fertig" → save what we have.
       // 2. Content exists (silence-timeout after speaking) → save.
