@@ -18,6 +18,8 @@ export function MikroCard(props: MikroCardProps) {
   const [text, setText] = useState('');
   const recRef = useRef<ReturnType<typeof createRecognizer>>(null);
   const startTimeRef = useRef(0);
+  const userStoppedRef = useRef(false);
+  const restartCountRef = useRef(0);
 
   const makeEntry = (
     modality: 'voice' | 'text',
@@ -40,20 +42,45 @@ export function MikroCard(props: MikroCardProps) {
     const rec = createRecognizer({ lang: 'de-DE' });
     if (!rec) { setMode('typing'); return; }
     recRef.current = rec;
+    userStoppedRef.current = false;
+    restartCountRef.current = 0;
     let accumulated = '';
+
     rec.onFinal((t) => { accumulated += t; setText(accumulated); });
     rec.onInterim((t) => setText(accumulated + t));
     rec.onError(() => setMode('typing'));
     rec.onEnd(() => {
-      const entry = makeEntry('voice', accumulated.trim());
-      props.onSave(entry);
+      // Three cases:
+      // 1. User explicitly clicked "fertig" → save what we have.
+      // 2. Content exists (silence-timeout after speaking) → save.
+      // 3. End fired almost immediately after start with no content —
+      //    Chrome/Edge quirk: the browser ends the initial session
+      //    once the permission prompt is answered. Retry up to 2×
+      //    before falling back to idle state so the user can re-try
+      //    (instead of the card closing silently).
+      if (userStoppedRef.current || accumulated.trim()) {
+        props.onSave(makeEntry('voice', accumulated.trim()));
+        return;
+      }
+      const elapsed = Date.now() - startTimeRef.current;
+      if (elapsed < 800 && restartCountRef.current < 2) {
+        restartCountRef.current++;
+        startTimeRef.current = Date.now();
+        try { rec.start(); } catch { setMode('idle'); }
+        return;
+      }
+      setMode('idle');
     });
+
     startTimeRef.current = Date.now();
     rec.start();
     setMode('recording');
   };
 
-  const stopVoice = () => recRef.current?.stop();
+  const stopVoice = () => {
+    userStoppedRef.current = true;
+    recRef.current?.stop();
+  };
 
   const submitText = () => {
     const trimmed = text.trim();
