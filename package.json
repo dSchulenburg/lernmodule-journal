@@ -1,6 +1,6 @@
 {
   "name": "@lernmodule/journal",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Voice-first Lerntagebuch für Lernmodul-Trainer (Buchführung, Mathe-Portal, ...). MikroCard-Overlay nach Abschnitts-Ende, IndexedDB-Audio, KI-gestützte Wochensynthese.",
   "license": "MIT",
   "author": "Dirk Schulenburg <mail@dirk-schulenburg.net>",

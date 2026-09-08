@@ -26,6 +26,18 @@ export interface JournalStore {
   cacheWeeklyReview(review: WeeklyReview): void;
   isSkippedThisSession(moduleId: string, sectionId: string): boolean;
   markSkippedThisSession(moduleId: string, sectionId: string): void;
+  /**
+   * Gab es heute schon einen Eintrag zu diesem Abschnitt?
+   *
+   * Verhindert, dass die MikroCard beim zweiten Durchgang durch denselben
+   * Abschnitt erneut aufpoppt. Anders als isSkippedThisSession ueberlebt das
+   * einen Seitenwechsel -- es liest die gespeicherten Eintraege, nicht den
+   * Sitzungszustand.
+   *
+   * Bis zum 08.09.2026 fehlte die Methode hier und mathe-portal hat sie sich
+   * lokal nachgebaut. Zwei Fassungen derselben Regel laufen auseinander.
+   */
+  hasEntryForSectionToday(moduleId: string, sectionId: string): boolean;
 }
 
 interface Options {
@@ -54,6 +66,13 @@ export function createJournalStore(opts: Options = {}): JournalStore {
   };
 
   const api: JournalStore = {
+    hasEntryForSectionToday(moduleId, sectionId) {
+      const heute = new Date().toDateString();
+      return readJson<JournalEntry[]>(KEY_ENTRIES(moduleId), []).some(
+        (e) => e.sectionId === sectionId && new Date(e.timestamp).toDateString() === heute,
+      );
+    },
+
     addEntry(entry) {
       trackModuleId(entry.moduleId);
       const existing = readJson<JournalEntry[]>(KEY_ENTRIES(entry.moduleId), []);

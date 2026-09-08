@@ -1,3 +1,6 @@
+// @ts-nocheck -- shared React-Quelle ohne eigenes react (peer der Module).
+// Konsumierende Module bundeln ihr eigenes React via Vite; tsc pruefen wir hier
+// nicht, um React-18/19-Versionskonflikte ueber alle Consumer zu vermeiden.
 import { useState, useRef, type CSSProperties } from 'react';
 import type { JournalContext, JournalEntry } from './types';
 import { createRecognizer, isSpeechRecognitionSupported } from './speechRecognition';
@@ -11,7 +14,7 @@ export interface MikroCardProps {
   onSkip: () => void;
 }
 
-type Mode = 'idle' | 'recording' | 'typing';
+type Mode = 'idle' | 'recording' | 'typing' | 'saved';
 
 export function MikroCard(props: MikroCardProps) {
   const [mode, setMode] = useState<Mode>('idle');
@@ -77,17 +80,23 @@ export function MikroCard(props: MikroCardProps) {
       //    before falling back to idle state so the user can re-try
       //    (instead of the card closing silently).
       if (userStoppedRef.current || accumulated.trim()) {
-        props.onSave(makeEntry('voice', accumulated.trim()));
+        finishWithSave(makeEntry('voice', accumulated.trim()));
         return;
       }
       const elapsed = Date.now() - startTimeRef.current;
       if (elapsed < 800 && restartCountRef.current < 2) {
         restartCountRef.current++;
         startTimeRef.current = Date.now();
-        try { rec.start(); } catch { setMode('idle'); }
+        try { rec.start(); } catch { setMode('typing'); }
         return;
       }
-      setMode('idle');
+      // Voice never produced audio: the browser keeps ending the session
+      // immediately (no error event) — speech service unreachable, an
+      // already-granted permission that still aborts the first session, or a
+      // flaky mic. Do NOT dead-end to 'idle' (same state → re-clicking just
+      // loops). Fall back to typing so the reflection can always be written —
+      // identical graceful degradation to the watchdog and onError paths.
+      setMode('typing');
     });
 
     startTimeRef.current = Date.now();
@@ -100,10 +109,19 @@ export function MikroCard(props: MikroCardProps) {
     recRef.current?.stop();
   };
 
+  // Show a brief inline "Gespeichert" confirmation before handing the entry
+  // to the parent (which closes the card). Without it the card vanishes on
+  // save and the reflection is only visible later in the dashboard journal —
+  // learners in the live test weren't sure it had been saved.
+  const finishWithSave = (entry: JournalEntry) => {
+    setMode('saved');
+    setTimeout(() => props.onSave(entry), 1400);
+  };
+
   const submitText = () => {
     const trimmed = text.trim();
     if (!trimmed) { props.onSkip(); return; }
-    props.onSave(makeEntry('text', trimmed));
+    finishWithSave(makeEntry('text', trimmed));
   };
 
   return (
@@ -155,6 +173,15 @@ export function MikroCard(props: MikroCardProps) {
             </div>
           </>
         )}
+
+        {mode === 'saved' && (
+          <div style={styles.savedWrap} role="status" aria-live="polite">
+            <style>{'@keyframes journalSavedPop{0%{transform:scale(0.4);opacity:0}60%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}'}</style>
+            <div style={styles.savedCheck} aria-hidden="true">✓</div>
+            <div style={styles.savedLabel}>Gespeichert</div>
+            <div style={styles.savedHint}>Im Dashboard unter „Tagebuch“ sichtbar</div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -174,4 +201,8 @@ const styles: Record<string, CSSProperties> = {
   dot: { opacity: 0.4 },
   liveText: { minHeight: 60, fontSize: 14, fontStyle: 'italic', opacity: 0.9, padding: '10px 14px', background: 'rgba(255,255,255,0.05)', borderRadius: 8, textAlign: 'left' },
   textarea: { width: '100%', padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.05)', color: '#e8e8e8', border: '1px solid rgba(255,255,255,0.2)', fontFamily: 'inherit', fontSize: 14 },
+  savedWrap: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '8px 0 4px' },
+  savedCheck: { width: 72, height: 72, borderRadius: '50%', background: 'radial-gradient(circle,#d4af37,#8b7217)', color: '#1a1a2e', fontSize: 38, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 32px rgba(212,175,55,0.45)', animation: 'journalSavedPop 380ms ease-out' },
+  savedLabel: { fontSize: 17, fontWeight: 600, color: '#d4af37' },
+  savedHint: { fontSize: 12, opacity: 0.6 },
 };
